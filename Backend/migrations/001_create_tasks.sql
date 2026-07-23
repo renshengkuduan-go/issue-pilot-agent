@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS tasks (
+    id CHAR(32) PRIMARY KEY,
+    source_url VARCHAR(1000) NOT NULL DEFAULT '',
+    repo_owner VARCHAR(255) NOT NULL DEFAULT '',
+    repo_name VARCHAR(255) NOT NULL DEFAULT '',
+    issue_number INT NOT NULL DEFAULT 0,
+    published_comment_url VARCHAR(1000) NOT NULL DEFAULT '',
+    issue_title VARCHAR(500) NOT NULL,
+    issue_body TEXT NOT NULL,
+    status VARCHAR(32) NOT NULL,
+    category VARCHAR(64) NOT NULL DEFAULT '',
+    priority VARCHAR(32) NOT NULL DEFAULT '',
+    summary TEXT NOT NULL,
+    analysis MEDIUMTEXT NOT NULL,
+    approved BOOLEAN NOT NULL DEFAULT FALSE,
+    error_message TEXT NOT NULL,
+    version BIGINT NOT NULL DEFAULT 1,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    completed_at DATETIME(6) NULL,
+    INDEX idx_tasks_status_updated (status, updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
