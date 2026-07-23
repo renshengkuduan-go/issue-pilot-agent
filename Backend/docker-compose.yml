@@ -1,0 +1,99 @@
+name: todo-agent
+
+x-app-environment: &app-environment
+  MYSQL_DSN: todo_agent:todo_agent@tcp(mysql:3306)/todo_agent?parseTime=true&charset=utf8mb4
+  REDIS_ADDR: redis:6379
+  RABBITMQ_URL: amqp://todo_agent:todo_agent@rabbitmq:5672/
+  RABBITMQ_QUEUE: agent.tasks
+  AGENT_PROVIDER: ${AGENT_PROVIDER:-rules}
+  LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  LLM_MODEL: ${LLM_MODEL:-}
+  GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+  GITHUB_API_URL: ${GITHUB_API_URL:-https://api.github.com}
+
+x-app-dependencies: &app-dependencies
+  mysql:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+
+services:
+  frontend:
+    build:
+      context: ../Frontend
+      pull: false
+    ports: ["3000:80"]
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      args: { TARGET: api }
+      pull: false
+    environment:
+      <<: *app-environment
+      HTTP_ADDR: :8080
+    ports: ["8080:8080"]
+    depends_on: *app-dependencies
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      args: { TARGET: worker }
+      pull: false
+    environment: *app-environment
+    depends_on: *app-dependencies
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: todo_agent
+      MYSQL_USER: todo_agent
+      MYSQL_PASSWORD: todo_agent
+      MYSQL_ROOT_PASSWORD: local_root_password
+    ports: ["3306:3306"]
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    ports: ["6379:6379"]
+    volumes: ["redis_data:/data"]
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: todo_agent
+      RABBITMQ_DEFAULT_PASS: todo_agent
+    ports: ["5672:5672", "15672:15672"]
+    volumes: ["rabbitmq_data:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mysql_data:
+  redis_data:
+  rabbitmq_data:
